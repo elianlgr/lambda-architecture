@@ -3,7 +3,7 @@
 **Autor:** Rogelio Elian Loera Garay (Individual · Equipo Vision)  
 **Fecha:** 2026-12-07  
 **Commit base:** `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf` (rama `laboratorio-llm`)  
-**Estado:** Aprobada — lista para implementación (los resultados reales se actualizarán al terminar las pruebas).
+**Estado:** Implementada y verificada localmente (commit de código `bfa89057291f79887e7d5145a6c3970a72a48543`).
 
 ---
 
@@ -94,6 +94,6 @@ En `data_sources/sensor_simulador.py` (commit `a2ca335`) se identificaron cuatro
 
 ## 8. Seguimiento de ejecución
 
-- **Implementado:** `PENDIENTE` (en ejecución).
-- **Verificado:** `PENDIENTE` (ver `docs/laboratorio_llm/PRUEBAS.md` al finalizar).
-- **Faltante / límite:** demostración contra un broker Apache Kafka real en Docker (no disponible en el equipo actual).
+- **Implementado:** sí, en `data_sources/sensor_simulador.py` (commit `bfa89057291f79887e7d5145a6c3970a72a48543`), añadiendo parseo/validación CLI (`--patient-id`, `--max-samples`, `--interval-seconds`, `--topic`), resolución segura de `RECORD_PATH` (`resolve_record_path`), conteo separado de muestras intentadas/confirmadas/fallidas, `flush()`/`close()` garantizados en `finally`, manejo limpio de `KeyboardInterrupt` y preservación del contrato con `main_launcher.py`.
+- **Verificado:** sí, en Windows 11 (`venv\Scripts\python.exe`, Python `3.12.10`) mediante 14 pruebas automatizadas `unittest` en `tests/test_sensor_simulador.py` (14/14 OK en 3.388 s) y 4 comprobaciones CLI reales (`--help`, `--max-samples 0`, `--interval-seconds -1` fuera de la raíz y ejecución sin Kafka devolviendo `NoBrokersAvailable` con código `1`). Durante la revisión crítica del `diff` se detectaron y corrigieron dos defectos reales en el reporte de `cleanup_ok` / `cleanup_error`. Detalle completo en `docs/laboratorio_llm/PRUEBAS.md`.
+- **Faltante / límite:** entrega real hacia un broker Apache Kafka levantado en Docker (`docker-compose up -d`) y validación en macOS/Linux — declarados explícitamente como `NO PROBADO` porque Docker no está instalado en este equipo.

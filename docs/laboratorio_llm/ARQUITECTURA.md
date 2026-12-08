@@ -1,40 +1,42 @@
-# Arquitectura inicial de `lambda-architecture` (antes del cambio)
+# Arquitectura final de `lambda-architecture` (después del cambio · Reto A)
 
-**Commit evaluado:** `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf` (rama base `master`, rama de trabajo `laboratorio-llm`)  
-**Fecha de inspección:** 2026-12-07  
-**Tipo de evidencia:** Inspección estática completa del código fuente y configuración (`docker-compose.yml`, `.env.example`, `README.md`), más verificación local de lectura del dataset MIT-BIH (`data/raw/100`) y del archivo histórico `data/datalake/2026-11-05/raw_ecg.jsonl`.
-
-> **Nota sobre separación de hechos y pendientes:** Esta documentación describe únicamente la arquitectura **existente** en el commit `a2ca335`. Los servicios definidos en `docker-compose.yml` están confirmados en configuración, pero **no estuvieron en ejecución** durante la inspección porque Docker no está disponible en el equipo actual (puertos `9092`, `5432`, `5001`, `8000` y `3000` cerrados).
+**Commit inicial (antes del cambio):** `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf` (rama `master`)  
+**Commit de implementación y pruebas (versión final de código):** `bfa89057291f79887e7d5145a6c3970a72a48543` (rama `laboratorio-llm`)  
+**Fecha de actualización:** 2026-12-07  
+**Tipo de evidencia:** Inspección completa del código y configuración, ejecución real de 14 pruebas `unittest` (`tests/test_sensor_simulador.py`), lectura real del dataset MIT-BIH (`data/raw/100`) y pruebas CLI reales en Windows 11. Los servicios Docker (`docker-compose.yml`) siguen marcados como `NO PROBADO / PENDIENTE` porque Docker no está instalado en este equipo.
 
 ---
 
 ## 1. Propósito del sistema y mapa de archivos clave
 
-El proyecto implementa una **Arquitectura Lambda** educativa para el dominio *Medical IoT*: ingesta telemetría de señales ECG (dataset clínico MIT-BIH), bifurca el flujo hacia una **Speed Layer** (detección de anomalías en tiempo real con *Isolation Forest* gestionado en MLflow) y una **Batch Layer** (almacenamiento inmutable JSONL en Data Lake + agregación diaria con Pandas), y expone ambas vistas en la **Serving Layer** (PostgreSQL + API REST FastAPI y consultas en Grafana).
+El sistema implementa una **Arquitectura Lambda** educativa (*Medical IoT*) para señales ECG (dataset MIT-BIH), manteniendo separadas la **capa de origen**, la **Speed Layer** (detección en tiempo real con *Isolation Forest* desde MLflow), la **Batch Layer** (Data Lake JSONL inmutable + agregación diaria en Pandas) y la **Serving Layer** (PostgreSQL + FastAPI + Grafana).
 
-| Ruta | Rol observado |
-|---|---|
-| `data_sources/sensor_simulador.py` | Fuente de datos: lee `data/raw/100` con `wfdb` y publica JSON en Kafka (`ecg_raw`). |
-| `streaming/raw_to_datalake.py` | Ingestor Batch: consume Kafka (`earliest`, grupo `datalake-group`) y escribe append-only en `data/datalake/<fecha>/raw_ecg.jsonl`. |
-| `batch/train_model.py` | Entrenamiento offline: lee `data/raw/100`, entrena `IsolationForest` (ventana de 100) y registra `model_ecg` en MLflow. |
-| `streaming/anomaly_detector.py` | Speed Layer: descarga `model_ecg` de MLflow, consume Kafka (`latest`), evalúa ventana deslizante de 100 muestras por paciente y guarda resultados en PostgreSQL (`cardiac_anomalies`). |
-| `batch/scheduler.py` | Orquestador periódico: lanza `batch/batch_daily_processor.py` como subproceso cada 60 segundos. |
-| `batch/batch_daily_processor.py` | Procesamiento Batch: lee `raw_ecg.jsonl` del día, agrega por `patient_id` (`count`, `mean`, `max`, `min`) y hace upsert en PostgreSQL (`vitals_daily_batch`). |
-| `serving/query_api.py` | Serving Layer HTTP (FastAPI/Uvicorn en `:8000`): expone `/`, `/realtime`, `/batch`, `/summary` y `/unified/{patient_id}`. |
-| `main_launcher.py` | GUI de control en Tkinter: inicia/detiene scripts como subprocesos, monitorea puertos TCP y parsea stdout para contadores. |
-| `clean_project.py` | Herramienta CLI de reinicio de datos (Data Lake, tablas PostgreSQL, MLflow, tópicos Kafka y cachés; protege `data/raw/`). |
-| `docker-compose.yml` | Definición de contenedores de infraestructura (`zookeeper`, `kafka`, `init-kafka`, `postgres`, `grafana`, `mlflow`). |
+| Ruta | Rol observado | Estado en esta iteración |
+|---|---|---|
+| `data_sources/sensor_simulador.py` | Fuente de datos: lee `data/raw/100` con `wfdb` y publica JSON en Kafka (`ecg_raw` o `--topic`), ahora parametrizable por CLI y con envío acotado verificable. | **Modificado (Reto A)** |
+| `tests/test_sensor_simulador.py` | Suite automatizada `unittest` (14 pruebas) para validar CLI, límites, conteo de entregas, liberación de recursos y compatibilidad con `main_launcher.py`. | **Agregado (Reto A)** |
+| `streaming/raw_to_datalake.py` | Ingestor Batch: consume Kafka (`earliest`, grupo `datalake-group`) y escribe append-only en `data/datalake/<fecha>/raw_ecg.jsonl`. | Sin cambios |
+| `batch/train_model.py` | Entrenamiento offline: entrena `IsolationForest` (ventana de 100) y registra `model_ecg` en MLflow. | Sin cambios |
+| `streaming/anomaly_detector.py` | Speed Layer: descarga `model_ecg`, evalúa ventana deslizante de 100 muestras por paciente e inserta en `cardiac_anomalies`. | Sin cambios |
+| `batch/scheduler.py` | Orquestador periódico: lanza `batch/batch_daily_processor.py` cada 60 segundos. | Sin cambios |
+| `batch/batch_daily_processor.py` | Procesador Batch: lee `raw_ecg.jsonl` del día, agrega por `patient_id` y hace upsert en `vitals_daily_batch`. | Sin cambios |
+| `serving/query_api.py` | Serving Layer HTTP (FastAPI/Uvicorn en `:8000`): `/`, `/realtime`, `/batch`, `/summary` y `/unified/{patient_id}`. | Sin cambios |
+| `main_launcher.py` | GUI de control en Tkinter: inicia/detiene subprocesos, monitorea puertos TCP y parsea stdout. | Sin cambios (contrato preservado) |
+| `clean_project.py` | Reset CLI de datos de desarrollo; protege `data/raw/`. | Sin cambios |
+| `docker-compose.yml` | Definición de contenedores (`zookeeper`, `kafka`, `init-kafka`, `postgres`, `grafana`, `mlflow`). | Sin cambios |
 
 ---
 
-## 2. Vista estática (componentes, almacenes y dependencias)
+## 2. Vista estática final (componentes, almacenes y dependencias)
 
 ```mermaid
 flowchart LR
+  CLI["Usuario / CLI\n--patient-id, --max-samples,\n--interval-seconds, --topic"]
+  TESTS["tests/test_sensor_simulador.py\n14 pruebas unittest + FakeProducer"]
   RAW[("MIT-BIH Dataset\ndata/raw/100")]
-  SIM["data_sources/sensor_simulador.py\nrun_sensor"]
+  SIM["data_sources/sensor_simulador.py\nparse_args / validate_config /\nresolve_record_path / run_sensor"]
   TRAIN["batch/train_model.py\ntrain"]
-  KAFKA[("Apache Kafka\ntópico ecg_raw")]
+  KAFKA[("Apache Kafka\ntópico ecg_raw / configurable")]
   MLFLOW[("MLflow Registry\nmodelo model_ecg")]
   INGEST["streaming/raw_to_datalake.py\nrun_datalake_ingestion"]
   LAKE[("Data Lake JSONL\ndata/datalake/YYYY-MM-DD/raw_ecg.jsonl")]
@@ -46,10 +48,12 @@ flowchart LR
   GRAF["Grafana\nDashboards SQL"]
   GUI["main_launcher.py\nLambdaCommandCenter"]
 
-  RAW -->|"wfdb.rdrecord canal 0"| SIM
+  CLI -->|"argv CLI"| SIM
+  TESTS -.->|"pruebas unitarias + FakeProducer"| SIM
+  RAW -->|"wfdb.rdrecord vía resolve_record_path"| SIM
   RAW -->|"wfdb.rdrecord canal 0"| TRAIN
   TRAIN -->|"mlflow.sklearn.log_model"| MLFLOW
-  SIM -->|"KafkaProducer.send JSON"| KAFKA
+  SIM -->|"KafkaProducer.send + future.get + flush/close"| KAFKA
   KAFKA -->|"KafkaConsumer earliest"| INGEST
   INGEST -->|"append JSONL"| LAKE
   KAFKA -->|"KafkaConsumer latest"| SPEED
@@ -60,7 +64,7 @@ flowchart LR
   BATCH -->|"UPSERT vitals_daily_batch"| PG
   PG -->|"SELECT SQL psycopg2"| API
   PG -->|"Consultas SQL (README)"| GRAF
-  GUI -.->|"subprocess.Popen + parseo stdout"| SIM
+  GUI -.->|"subprocess.Popen sin args + parseo stdout"| SIM
   GUI -.->|"subprocess.Popen + parseo stdout"| SPEED
   GUI -.->|"subprocess.Popen"| INGEST
   GUI -.->|"subprocess.Popen"| SCHED
@@ -68,114 +72,88 @@ flowchart LR
   GUI -.->|"subprocess.Popen"| TRAIN
 ```
 
-**Descripción textual del diagrama:** Los procesos de aplicación en Python están desacoplados en cuatro zonas: origen y entrenamiento (`sensor_simulador.py`, `train_model.py`), ingesta/tiempo real (`raw_to_datalake.py`, `anomaly_detector.py`), procesamiento batch (`scheduler.py`, `batch_daily_processor.py`) y consulta (`query_api.py`), con `main_launcher.py` como orquestador opcional en el escritorio. La comunicación entre origen y consumidores ocurre exclusivamente mediante el tópico `ecg_raw` en Kafka; el modelo se transfiere mediante el registro `model_ecg` de MLflow; y la fusión de vistas se consolida en PostgreSQL (`cardiac_anomalies` + `vitals_daily_batch`), consultado por FastAPI y Grafana.
+**Cambio respecto a la versión inicial:** únicamente se estructuró internamente `data_sources/sensor_simulador.py` (añadiendo interfaz CLI validada, `resolve_record_path`, verificación de confirmación por envío y cierre de recursos) y se agregó `tests/test_sensor_simulador.py`. Ninguna responsabilidad ni conexión entre Speed Layer, Batch Layer y Serving Layer fue alterada.
 
-### Tabla de elementos y contratos verificados
+### Tabla de elementos de la versión final
 
-| Elemento | Responsabilidad | Archivo / símbolo | Entrada | Salida |
-|---|---|---|---|---|
-| Simulador de sensor | Emitir flujo continuo de muestras ECG en JSON | `data_sources/sensor_simulador.py::run_sensor` | `data/raw/100` (WFDB) | Mensajes JSON `{patient_id, ecg_value, timestamp}` al tópico `ecg_raw` + logs stdout |
-| Entrenador de modelo | Entrenar `IsolationForest` en ventanas de 100 muestras | `batch/train_model.py::train` | `data/raw/100` (WFDB) | Modelo `model_ecg` en MLflow (`http://localhost:5001`) |
-| Ingestor Data Lake | Persistir eventos crudos sin pérdida (`earliest`) | `streaming/raw_to_datalake.py::run_datalake_ingestion` | Tópico Kafka `ecg_raw` (grupo `datalake-group`) | Líneas JSON en `data/datalake/<YYYY-MM-DD>/raw_ecg.jsonl` |
-| Detector Speed Layer | Inferir anomalías por paciente con ventana de 100 | `streaming/anomaly_detector.py::run_anomaly_detector` | Tópico `ecg_raw` (`latest`) + modelo `model_ecg` de MLflow | Filas en `cardiac_anomalies` (PostgreSQL) + alertas stdout |
-| Orquestador Batch | Disparar periódicamente el procesamiento batch | `batch/scheduler.py::iniciar_scheduler` | Temporizador (`INTERVALO_SEGUNDOS = 60`) | Subproceso `batch/batch_daily_processor.py` |
-| Procesador Batch diario | Calcular agregaciones diarias exactas por paciente | `batch/batch_daily_processor.py::run_batch_processor` | `data/datalake/<fecha>/raw_ecg.jsonl` | Upsert en `vitals_daily_batch` (PostgreSQL) |
-| Query API (Serving) | Exponer vistas `/realtime`, `/batch`, `/summary` y `/unified/{patient_id}` | `serving/query_api.py::app` (`get_unified_view`, etc.) | Peticiones HTTP + tablas PostgreSQL | Respuestas JSON HTTP en puerto `8000` |
-| Launcher GUI | Iniciar/detener scripts, verificar puertos TCP y mostrar contadores | `main_launcher.py::LambdaCommandCenter` | Acciones del usuario, sockets TCP y stdout de subprocesos | Control de procesos y lectura visual en Tkinter |
+| Elemento | Responsabilidad | Archivo / símbolo | Entrada | Salida | Cambio |
+|---|---|---|---|---|---|
+| Simulador de sensor | Emitir flujo ECG continuo o acotado, validar CLI, contar intentadas/confirmadas/fallidas y cerrar productor | `data_sources/sensor_simulador.py` (`parse_args`, `validate_config`, `resolve_record_path`, `load_signals`, `run_sensor`, `main`) | Argumentos CLI + `data/raw/100` (WFDB) + `.env` | Mensajes JSON `{patient_id, ecg_value, timestamp}` en tópico Kafka + logs stdout + diccionario resumen / código de salida | **Modificado** |
+| Suite de pruebas del simulador | Verificar parseo, validación, límites, fallos de entrega/cierre, resolución fuera de raíz y contrato con `main_launcher.py` | `tests/test_sensor_simulador.py::TestSensorSimulador` | `data/raw/100`, señales sintéticas y `FakeProducer` | Resultado `unittest` (14/14 OK) | **Agregado** |
+| Entrenador de modelo | Entrenar `IsolationForest` en ventanas de 100 | `batch/train_model.py::train` | `data/raw/100` | Modelo `model_ecg` en MLflow | Sin cambios |
+| Ingestor Data Lake | Persistir eventos crudos (`earliest`) | `streaming/raw_to_datalake.py::run_datalake_ingestion` | Tópico `ecg_raw` | `data/datalake/<YYYY-MM-DD>/raw_ecg.jsonl` | Sin cambios |
+| Detector Speed Layer | Inferir anomalías en ventana de 100 por paciente | `streaming/anomaly_detector.py::run_anomaly_detector` | Tópico `ecg_raw` + `model_ecg` | Filas en `cardiac_anomalies` + alertas stdout | Sin cambios |
+| Orquestador y procesador Batch | Agregar métricas diarias por paciente cada 60 s | `batch/scheduler.py`, `batch/batch_daily_processor.py` | `raw_ecg.jsonl` del día | Upsert en `vitals_daily_batch` | Sin cambios |
+| Query API (Serving) | Exponer `/`, `/realtime`, `/batch`, `/summary`, `/unified/{patient_id}` | `serving/query_api.py::app` | HTTP + PostgreSQL | Respuestas JSON en `:8000` | Sin cambios |
+| Launcher GUI | Controlar subprocesos, puertos TCP y contadores en vivo | `main_launcher.py::LambdaCommandCenter` | Acciones usuario + stdout + TCP | Interfaz Tkinter | Sin cambios |
 
 ---
 
-## 3. Vista física (entornos de ejecución y despliegue)
+## 3. Vista física final (entornos de ejecución y despliegue)
+
+La vista física **no cambió** respecto al estado inicial: el simulador y la nueva suite de pruebas corren como procesos Python locales en el mismo anfitrión Windows 11, y el stack de infraestructura sigue definido en `docker-compose.yml` (sin ejecución en este equipo por ausencia de Docker).
 
 ```mermaid
 flowchart TB
   subgraph HOST["Anfitrión local confirmado: Windows 11 10.0.26300 (AMD64) · Python 3.12.10 (venv)"]
-    GUI["main_launcher.py (Tkinter)"]
-    SIM["sensor_simulador.py"]
-    TRAIN["train_model.py"]
-    INGEST["raw_to_datalake.py"]
-    SPEED["anomaly_detector.py"]
-    SCHED["scheduler.py -> batch_daily_processor.py"]
-    API["serving/query_api.py (Uvicorn 0.0.0.0:8000)"]
-    FS[("Sistema de archivos local\ndata/raw/100 · data/datalake/\nbatch/mlruns · batch/mlflow.db")]
+    TEST["unittest: tests/test_sensor_simulador.py (PROBADO: 14/14 OK)"]
+    SIM["data_sources/sensor_simulador.py (CLI y lectura WFDB probados)"]
+    OTH["train_model, raw_to_datalake, anomaly_detector,\nscheduler, batch_daily_processor, query_api (:8000), main_launcher"]
+    FS[("Disco local: data/raw/100 · data/datalake/2026-11-05\nbatch/mlruns · batch/mlflow.db")]
   end
 
-  subgraph DOCKER["Stack Docker Compose definido en docker-compose.yml (PENDIENTE: Docker no instalado en este equipo)"]
-    ZK["zookeeper (cp-zookeeper:7.4.0)\n:2181 interno"]
-    KF["kafka (cp-kafka:7.4.0)\n:9092 host / :29092 interno"]
-    INIT["init-kafka (one-shot)\ncrea ecg_raw y vital_signs"]
-    PG[("postgres (postgres:15)\n:5432 -> ./data/postgres")]
-    MLF["mlflow (mlflow:latest)\n:5001 -> :5000"]
-    GRF["grafana (grafana:10.0.0)\n:3000"]
+  subgraph DOCKER["Stack Docker Compose (docker-compose.yml) — NO PROBADO: Docker no instalado"]
+    ZK["zookeeper (cp-zookeeper:7.4.0) :2181"]
+    KF["kafka (cp-kafka:7.4.0) :9092"]
+    INIT["init-kafka (one-shot)"]
+    PG[("postgres:15 :5432")]
+    MLF["mlflow:latest :5001->5000"]
+    GRF["grafana:10.0.0 :3000"]
   end
 
-  SIM -->|"TCP localhost:9092"| KF
-  INGEST -->|"TCP localhost:9092"| KF
-  SPEED -->|"TCP localhost:9092"| KF
-  KF -->|"TCP zookeeper:2181"| ZK
-  INIT -->|"TCP kafka:29092"| KF
-  TRAIN -->|"HTTP localhost:5001"| MLF
-  SPEED -->|"HTTP localhost:5001"| MLF
-  SPEED -->|"TCP localhost:5432"| PG
-  SCHED -->|"TCP localhost:5432"| PG
-  API -->|"TCP localhost:5432"| PG
-  GRF -->|"TCP postgres:5432"| PG
+  TEST -->|"ejecución local en memoria + lectura WFDB"| SIM
   SIM --- FS
-  INGEST --- FS
-  SCHED --- FS
-  MLF -.->|"Bind mounts ./batch/mlruns y mlflow.db"| FS
+  OTH --- FS
+  SIM -->|"TCP localhost:9092 (error NoBrokersAvailable probado)"| KF
+  OTH -->|"TCP localhost:9092 / :5432 / :5001 (puertos cerrados)"| DOCKER
+  KF -->|"TCP zookeeper:2181"| ZK
+  GRF -->|"TCP postgres:5432"| PG
 ```
-
-**Estado físico confirmado:**
-- **Anfitrión local (confirmado):** Windows 11 Home Single Language `10.0.26300` (64 bits), AMD Ryzen 7 5700U, PowerShell `5.1.26100.9818`, `venv\Scripts\python.exe` (`3.12.10`). Los archivos locales `data/raw/100.*`, `data/datalake/2026-11-05/raw_ecg.jsonl` (362,441 líneas) y `batch/mlflow.db` existen en disco.
-- **Docker Compose (solo confirmado por configuración, NO ejecutado):** `docker` no está presente en `PATH` ni en `C:\Program Files\Docker\Docker\`, y los puertos `9092`, `5432`, `5001`, `8000`, `3000` respondieron cerrados (`TimeoutError`).
 
 ---
 
-## 4. Vista dinámica (recorrido de una muestra ECG hasta la consulta)
+## 4. Vista dinámica final (escenario mejorado en `sensor_simulador.py`)
+
+**Escenario ejecutado y verificado:** invocación acotada de `sensor_simulador.py` con `--patient-id`, `--max-samples`, `--interval-seconds` y `--topic`, lectura real de `data/raw/100` y emisión verificada sobre un productor (probado con `FakeProducer` en `unittest`, y probado sin Kafka vía CLI observando fallo limpio `NoBrokersAvailable` con código `1`).
 
 ```mermaid
 sequenceDiagram
-  participant RAW as "MIT-BIH data/raw/100"
+  participant U as "Usuario / CLI (o main_launcher)"
   participant SIM as "sensor_simulador.py"
-  participant KF as "Kafka (ecg_raw)"
-  participant DL as "raw_to_datalake.py"
-  participant SP as "anomaly_detector.py"
-  participant BT as "batch_daily_processor.py"
-  participant PG as "PostgreSQL"
-  participant API as "query_api.py"
+  participant FS as "MIT-BIH data/raw/100"
+  participant PROD as "Productor Kafka (o FakeProducer en pruebas)"
 
-  SIM->>RAW: wfdb.rdrecord("data/raw/100")
-  RAW-->>SIM: señal canal 0 (650,000 muestras)
-  loop Bucle infinito cada 0.01s
-    SIM->>KF: send("ecg_raw", {patient_id, ecg_value, timestamp})
+  U->>SIM: main(argv: --patient-id, --max-samples, --interval-seconds, --topic)
+  SIM->>SIM: parse_args() y validate_config()
+  alt Argumento inválido
+    SIM-->>U: mensaje claro en stderr + exit code 2 (sin abrir Kafka)
+  else Argumentos válidos
+    SIM->>PROD: create_kafka_producer() / productor inyectado
+    alt Broker no disponible
+      PROD-->>SIM: NoBrokersAvailable
+      SIM-->>U: "Error conectando a Kafka" + exit code 1
+    else Productor listo
+      SIM->>FS: load_signals() vía resolve_record_path("data/raw/100")
+      FS-->>SIM: canal 0 MLII (650,000 muestras)
+      loop Hasta max_samples (o continuo si None)
+        SIM->>PROD: send(topic, {patient_id, ecg_value, timestamp})
+        PROD-->>SIM: future.get(timeout=10.0) (confirmada o excepción -> fallida)
+        Note over SIM: Cada 100 intentos imprime formato compatible con main_launcher.py
+      end
+      SIM->>PROD: flush() y close() (bloque finally)
+      SIM-->>U: Resumen intentadas/confirmadas/fallidas + exit code (0 o 1)
+    end
   end
-  par Rama Batch (Inmutable)
-    KF->>DL: consume(earliest, group="datalake-group")
-    DL->>DL: append en data/datalake/YYYY-MM-DD/raw_ecg.jsonl
-    Note over BT: Disparado cada 60s por batch/scheduler.py
-    BT->>PG: UPSERT en vitals_daily_batch (count, mean, max, min)
-  and Rama Speed (Tiempo real)
-    KF->>SP: consume(latest)
-    SP->>SP: acumula ventana deslizante (100 muestras) y ejecuta model.predict()
-    SP->>PG: INSERT en cardiac_anomalies (is_anomaly)
-  end
-  Note over API: Consulta cliente GET /unified/{patient_id}
-  API->>PG: SELECT vitals_daily_batch (últimos 7 días)
-  API->>PG: SELECT cardiac_anomalies (hoy, is_anomaly=true, límite 20)
-  PG-->>API: resultados batch + alertas speed
 ```
 
-**Evidencia:** recorrido trazado línea por línea en `sensor_simulador.py` (líneas 46–75), `raw_to_datalake.py` (líneas 32–58), `anomaly_detector.py` (líneas 149–190), `scheduler.py` (líneas 21–61), `batch_daily_processor.py` (líneas 29–87) y `query_api.py` (líneas 120–175).  
-**Pendiente:** no se midió latencia de extremo a extremo en ejecución viva porque el stack Docker no está levantado en este equipo.
-
----
-
-## 5. Preguntas abiertas sobre comportamientos no comprobables solo con lectura
-
-1. **¿Qué ocurre en `GET /unified/{patient_id}` si la tabla `vitals_daily_batch` o `cardiac_anomalies` todavía no existe porque el batch o el detector nunca se ejecutaron?**
-   - *Por inspección:* a diferencia de `get_batch_view()` y `get_summary()`, `get_unified_view()` (líneas 138–172 de `serving/query_api.py`) no separa el manejo de errores por tabla; si falta `vitals_daily_batch`, cae al `except Exception` general y devuelve HTTP `200` con `{"status": "error", "detail": ...}` omitiendo también las alertas de Speed Layer.
-   - *Cómo comprobarlo:* ejecutando `get_unified_view` contra una base PostgreSQL vacía o simulando una excepción SQL en la primera consulta.
-2. **¿Cómo se comporta `sensor_simulador.py` bajo entrega fallida de Kafka (broker interrumpido a mitad de transmisión)?**
-   - *Por inspección:* `producer.send(TOPIC_NAME, payload)` (línea 66) es asíncrono y su `RecordMetadata` / `FutureRecordMetadata` no se verifica ni se invoca `flush()`/`close()`, por lo que `sample_count` incrementa aunque el envío falle o quede pendiente en buffer.
-   - *Cómo comprobarlo:* inyectando un productor doble (*fake producer*) que devuelva futuros con éxito y con excepción, o deteniendo Kafka durante un envío controlado.
+**Evidencia:** confirmada en `tests/test_sensor_simulador.py` (14/14 pruebas aprobadas en 3.388 s) y en invocaciones CLI reales registradas en `docs/laboratorio_llm/PRUEBAS.md`. El recorrido posterior hacia `raw_to_datalake.py`, `anomaly_detector.py`, `batch_daily_processor.py` y `serving/query_api.py` no sufrió modificaciones y continúa documentado en la vista general anterior.
