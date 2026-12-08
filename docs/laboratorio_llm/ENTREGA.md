@@ -3,7 +3,7 @@
 **Estudiante:** Rogelio Elian Loera Garay  
 **Modalidad / Equipo:** Individual · Equipo Vision  
 **Fecha de entrega:** 2026-12-07  
-**Rama de trabajo:** `laboratorio-llm` (creada desde `master` en commit `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf`)  
+**Rama de trabajo:** `laboratorio-llm` en fork público `https://github.com/elianlgr/lambda-architecture` (creada desde `master` en commit `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf`)  
 **Commit de implementación y pruebas:** `bfa89057291f79887e7d5145a6c3970a72a48543`
 
 ## Resumen breve

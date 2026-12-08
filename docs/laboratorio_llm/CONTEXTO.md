@@ -4,7 +4,7 @@
 
 | Dato | Valor confirmado |
 |---|---|
-| Repositorio, rama y commit evaluado | `lambda-architecture` (`origin`: `https://github.com/jrruiz68/lambda-architecture.git`), rama `laboratorio-llm` (base `master` en `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf`; código y pruebas en `bfa89057291f79887e7d5145a6c3970a72a48543`) |
+| Repositorio, rama y commit evaluado | `lambda-architecture` (fork público `https://github.com/elianlgr/lambda-architecture`, upstream `origin`: `https://github.com/jrruiz68/lambda-architecture.git`), rama `laboratorio-llm` (base `master` en `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf`; código y pruebas en `bfa89057291f79887e7d5145a6c3970a72a48543`) |
 | Cambios locales que debemos conservar | Artefactos locales ignorados por `.gitignore` conservados intactos: `.env` (no leído), `venv/`, `data/raw/100.{atr,dat,hea,xws}`, `data/datalake/2026-11-05/raw_ecg.jsonl` (362,441 líneas), `batch/mlflow.db` y `batch/mlruns/`. |
 | SO y versión; arquitectura CPU | Microsoft Windows 11 Home Single Language, versión `10.0.26300` (64 bits); AMD Ryzen 7 5700U with Radeon Graphics (AMD64) |
 | Terminal y shell | Windows PowerShell `5.1.26100.9818` en anfitrión local |

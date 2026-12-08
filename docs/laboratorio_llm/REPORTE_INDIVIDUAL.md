@@ -8,7 +8,7 @@
 |---|---|
 | Nombre de quien entrega | Rogelio Elian Loera Garay |
 | Grupo y equipo, si aplica | Individual · Equipo Vision |
-| Repositorio o copia evaluada | `https://github.com/jrruiz68/lambda-architecture.git` (copia local `lambda-architecture`) |
+| Repositorio o copia evaluada | `https://github.com/elianlgr/lambda-architecture` (fork público de `https://github.com/jrruiz68/lambda-architecture.git`) |
 | Rama | `laboratorio-llm` (creada desde `master`) |
 | Commit inicial | `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf` (`2026-09-08`, *Correcion en Readme*) |
 | Commit final | `bfa89057291f79887e7d5145a6c3970a72a48543` (`2026-12-07`, implementación y pruebas Reto A; seguido por el commit de cierre documental en `laboratorio-llm`) |

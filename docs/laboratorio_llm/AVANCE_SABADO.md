@@ -8,7 +8,7 @@
 |---|---|
 | Nombre | Rogelio Elian Loera Garay |
 | Grupo/equipo | Individual · Equipo Vision |
-| Repositorio/ruta de trabajo | `https://github.com/jrruiz68/lambda-architecture.git` (copia local `lambda-architecture`) |
+| Repositorio/ruta de trabajo | `https://github.com/elianlgr/lambda-architecture` (fork público de `https://github.com/jrruiz68/lambda-architecture.git`) |
 | Rama y commit inicial | Rama base `master` -> rama de trabajo `laboratorio-llm`; commit `a2ca3352d23c54177fd803e36bf2fa8d7bb72abf` (`2026-09-08`, *Correcion en Readme*) |
 | Sistema operativo y versión | Microsoft Windows 11 Home Single Language `10.0.26300` (64 bits), CPU AMD Ryzen 7 5700U, Windows PowerShell `5.1.26100.9818` |
 | Agente y forma de acceso | Antigravity (IDE/agente local con lectura de archivos, edición y terminal PowerShell en el anfitrión; comprobado en `docs/laboratorio_llm/CONEXION.md`) |
